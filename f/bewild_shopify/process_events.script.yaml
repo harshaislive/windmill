@@ -1,0 +1,17 @@
+summary: ''
+description: ''
+lock: '!inline f/bewild_shopify/process_events.script.lock'
+kind: script
+schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  properties:
+    dry_run:
+      type: boolean
+      description: ''
+      default: false
+    limit:
+      type: integer
+      description: ''
+      default: 25
+  required: []

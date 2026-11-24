@@ -1,0 +1,16 @@
+{
+  "wrap_body": false,
+  "mode": "enabled",
+  "http_method": "get",
+  "is_static_website": false,
+  "is_flow": false,
+  "permissioned_as": "u/harsha",
+  "workspaced_route": false,
+  "path": "f/bewild_shopify/track",
+  "route_path": "bewild/track/:key",
+  "raw_string": true,
+  "request_type": "sync",
+  "script_path": "f/bewild_shopify/track",
+  "authentication_method": "none",
+  "summary": "Bewild dispatch WhatsApp Track order button -> courier/status page (signed key)"
+}

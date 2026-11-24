@@ -1,0 +1,24 @@
+{
+  "dependencies": {
+    "windmill-client": "latest",
+    "nodemailer": "latest"
+  }
+}
+//bun.lock
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "dependencies": {
+        "nodemailer": "latest",
+        "windmill-client": "latest",
+      },
+    },
+  },
+  "packages": {
+    "nodemailer": ["nodemailer@10.6.1", "", {}, "sha512-d7kfFfS/tR4Aca+SBvRaQ+MXKNv7d2JiRe5TxaRcFT/kYMh4GGPnW9aKksTIEvyEbA7d/7HYWE4YPDEHxzJj/g=="],
+
+    "windmill-client": ["windmill-client@1.882.0", "", {}, "sha512-fh+8Xaea4yh1peEzpEBFZ61XXO6NmZwAEThnj2yqLdwAoCz1u7FsL4OwtlfV17Hd06QihpOEYZ7kCt0A+j+4gg=="],
+  }
+}

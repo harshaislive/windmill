@@ -1,0 +1,6 @@
+summary: Bewild Shopify app (Bewild Chatwoot) - order WhatsApp + customer chat panel
+display_name: bewild_shopify
+extra_perms:
+  u/harsha: true
+owners:
+  - u/harsha
