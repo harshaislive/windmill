@@ -106,23 +106,25 @@ async function timeline(o: any, msgs: any[]) {
     return { key: kind, label, state: "skipped", at: null, detail: Date.parse(o.createdAt) < Date.parse("2026-11-24") ? "No record (before 24 Nov 2026)" : "Not sent" };
   };
 
-  const steps: Step[] = [
-    { key: "ordered", label: "Ordered", state: "done", at: o.createdAt, detail: o.name },
-    msgStep("confirmation", "Confirmation WhatsApp", true),
-    f0 ? { key: "dispatched", label: "Dispatched", state: "done", at: f0.createdAt, detail: [ti?.company, ti?.number].filter(Boolean).join(" ") || "Fulfilled" }
-       : { key: "dispatched", label: "Dispatched", state: o.cancelledAt ? "skipped" : "pending", at: null, detail: o.cancelledAt ? "Cancelled" : "Not yet" },
-    msgStep("dispatch", "Dispatch WhatsApp", !!f0),
-  ];
+  // Three order steps; each carries the WhatsApp message tied to it (or says there is none).
+  const conf = msgStep("confirmation", "Order confirmation", true);
+  const disp = msgStep("dispatch", "Dispatch update", !!f0);
   const deliveredAt = ful.map((f: any) => f.deliveredAt).find(Boolean);
-  steps.push(deliveredAt || ful.some((f: any) => f.displayStatus === "DELIVERED")
-    ? { key: "delivered", label: "Delivered", state: "done", at: deliveredAt ?? null, detail: "" }
-    : { key: "delivered", label: "Delivered", state: "pending", at: null,
-        detail: f0 ? (f0.displayStatus && f0.displayStatus !== "FULFILLED" ? String(f0.displayStatus).toLowerCase().replace(/_/g, " ") : "Courier hasn't reported it to Shopify") : "" });
+  const steps = [
+    { key: "ordered", label: "Ordered", state: "done", at: o.createdAt, detail: o.name, wa: conf },
+    f0 ? { key: "dispatched", label: "Dispatched", state: "done", at: f0.createdAt, detail: [ti?.company, ti?.number].filter(Boolean).join(" ") || "Fulfilled", wa: disp }
+       : { key: "dispatched", label: "Dispatched", state: o.cancelledAt ? "skipped" : "pending", at: null, detail: o.cancelledAt ? "Cancelled" : "Not yet", wa: disp },
+    deliveredAt || ful.some((f: any) => f.displayStatus === "DELIVERED")
+      ? { key: "delivered", label: "Delivered", state: "done", at: deliveredAt ?? null, detail: "", wa: null }
+      : { key: "delivered", label: "Delivered", state: "pending", at: null, wa: null,
+          detail: f0 ? (f0.displayStatus && f0.displayStatus !== "FULFILLED" ? String(f0.displayStatus).toLowerCase().replace(/_/g, " ") : "Courier hasn't reported it to Shopify") : "" },
+  ];
   return { name: o.name, cancelled: !!o.cancelledAt, tracking_url: ti?.url ?? null, steps };
 }
 
-function shape(m: any) {
-  const who = m.message_type === 0 ? "customer" : m.message_type === 1 ? (/bot/i.test(m.sender_type ?? m.sender?.type ?? "") ? "assistant" : (m.sender?.name ?? "Bewild")) : null;
+function shape(m: any, auto: Set<number> = new Set()) {
+  const who = m.message_type === 0 ? "customer" : m.message_type === 1 ? (auto.has(m.id) ? "auto"
+    : /bot/i.test(m.sender_type ?? m.sender?.type ?? "") ? "assistant" : (m.sender?.name ?? "Bewild")) : null;
   if (!who || m.private) return null;
   const att = (m.attachments ?? []).map((a: any) => `[${a.file_type ?? "file"}]`).join(" ");
   return { id: m.id, who, text: [String(m.content ?? "").trim(), att].filter(Boolean).join(" "), at: m.created_at,
@@ -156,10 +158,13 @@ export async function main(raw = "") {
     if (!loc.conversation_id) return json(200, { ...base, state: "no_chat", messages: [], orders: await timelines([]) });
     const msgs = ((await cw(token, "GET", `/conversations/${loc.conversation_id}/messages`)).payload ?? []) as any[];
     const lastIn = msgs.filter((m) => m.message_type === 0).map((m) => m.created_at).sort((a, b) => b - a)[0] ?? 0;
+    // Messages this system sent (order confirmations/dispatch) go out under Harsha's Chatwoot token; label them as automatic.
+    const autoRows = await sql()`SELECT chatwoot_message_id FROM bewild_shopify_wa_log WHERE chatwoot_conversation_id = ${loc.conversation_id}`.fetch().catch(() => []) as any[];
+    const auto = new Set<number>(autoRows.map((r) => Number(r.chatwoot_message_id)).filter(Boolean));
     return json(200, { ...base, state: "chat", conversation_id: loc.conversation_id,
       chatwoot_url: `${CW_BASE}/app/accounts/2/conversations/${loc.conversation_id}`,
       window_open: Date.now() / 1000 - lastIn < 24 * 3600, window_closes_at: lastIn ? lastIn + 24 * 3600 : null,
-      messages: msgs.map(shape).filter(Boolean).slice(-25), orders: await timelines(msgs) });
+      messages: msgs.map((m) => shape(m, auto)).filter(Boolean).slice(-25), orders: await timelines(msgs) });
   } catch (e: any) {
     return json(500, { error: String(e?.message ?? e).slice(0, 200) });
   }
